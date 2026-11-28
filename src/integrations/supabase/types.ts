@@ -71,6 +71,45 @@ export type Database = {
         }
         Relationships: []
       }
+      offline_account_states: {
+        Row: {
+          data: Json
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          data?: Json
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          data?: Json
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      offline_applied_changes: {
+        Row: {
+          applied_at: string
+          operation_id: string
+          scope: string
+        }
+        Insert: {
+          applied_at?: string
+          operation_id: string
+          scope: string
+        }
+        Update: {
+          applied_at?: string
+          operation_id?: string
+          scope?: string
+        }
+        Relationships: []
+      }
       sync_devices: {
         Row: {
           created_at: string
@@ -350,7 +389,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_account_offline_change: {
+        Args: { p_changes: Json; p_operation_id: string; p_seed?: Json }
+        Returns: Json
+      }
+      apply_workspace_offline_change: {
+        Args: {
+          p_changes: Json
+          p_code: string
+          p_device_id: string
+          p_operation_id: string
+          p_seed?: Json
+        }
+        Returns: Json
+      }
+      merge_offline_patch: {
+        Args: { base: Json; changes: Json }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

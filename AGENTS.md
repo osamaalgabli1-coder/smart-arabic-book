@@ -11,3 +11,7 @@
 
 - Notification relay credentials are AES-GCM encrypted in owner-scoped Cloud rows and accessed only through authenticated server functions; never store API keys in local app state or exports.
 - Relay uses POST JSON with per-recipient operation metadata and a configurable Authorization Bearer or X-API-Key header; acceptance by the relay is not proof of recipient delivery.
+- Accounting state and mutation outbox commit together in IndexedDB; retain legacy localStorage as a recovery mirror and migrate without clearing it, because existing users must not lose saved records.
+- Apply queued record-ID patches under a database row lock with a scope/operation-ID ledger; overlay remaining local patches on cloud reads, because retries and concurrent devices must not duplicate or overwrite unsent records.
+- The generated Workbox worker registers only through the guarded PWA wrapper on published origins; cache HTML NetworkFirst and bundled hashed assets locally, because previews must never become trapped behind an app-shell cache.
+- Bind queued accounting and relay events to their original account/workspace; never automatically send another account's local data after identity changes, because local persistence outlives sign-in sessions.

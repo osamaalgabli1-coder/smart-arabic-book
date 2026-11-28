@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { hydrateOfflineState, persistLocalChange } from "./offline-db";
+import { diffState } from "./offline-patch";
+import { updateOfflineStatus } from "./offline-status";
 
 export type Currency = "YER" | "SAR" | "USD";
 export const CURRENCIES: Currency[] = ["YER", "SAR", "USD"];
@@ -148,8 +151,21 @@ const initialState: AppState = {
   settings: { whatsappAutoSend: false, smsNotifications: false, passwordEnabled: false },
 };
 
-let state: AppState = load();
+let state: AppState = initialState;
 const listeners = new Set<() => void>();
+let initialization: Promise<void> | null = null;
+
+export function initializeStore(): Promise<void> {
+  if (initialization) return initialization;
+  initialization = (async () => {
+    const legacy = load();
+    try { state = { ...initialState, ...await hydrateOfflineState(legacy) }; }
+    catch { state = legacy; updateOfflineStatus({ ready: true, error: "تعذّر فتح التخزين المحلي؛ بياناتك السابقة محفوظة، نزّل نسخة احتياطية." }); }
+    listeners.forEach(listener => listener());
+    void navigator.storage?.persist().catch(() => undefined);
+  })();
+  return initialization;
+}
 
 function load(): AppState {
   if (typeof window === "undefined") return initialState;
@@ -173,7 +189,8 @@ function load(): AppState {
 
 function save() {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(KEY, JSON.stringify(state));
+  try { window.localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { /* IndexedDB is authoritative; legacy storage may have a smaller quota. */ }
 }
 
 function emit() {
@@ -182,7 +199,10 @@ function emit() {
 }
 
 export function setState(updater: (s: AppState) => AppState) {
-  state = updater(state);
+  const next = updater(state);
+  const changes = diffState(state as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>);
+  persistLocalChange(next, changes);
+  state = next;
   emit();
 }
 
