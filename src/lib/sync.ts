@@ -1,180 +1,159 @@
-import { getState, replaceState, subscribe, type AppState } from "@/lib/store";
-import {
-  createWorkspace, requestJoin, getSyncStatus, manageDevice, setMaxDevices,
-  pushSnapshot, pullSnapshot, type DeviceRow,
-} from "@/lib/sync.functions";
-
-const LKEY = "muhaseb-sync-v1";
-
-export type SyncLocal = {
-  deviceId: string;
-  deviceName: string;
-  platform: string;
-  code: string; // رمز المكتب
-  enabled: boolean;
-  version: number;
-};
-
+import { getState, replaceState, subscribe, initializeStore, type AppState } from '@/lib/store';
+import { createWorkspace, requestJoin, getSyncStatus, manageDevice, setMaxDevices, pushOfflineChange, pullSnapshot, type DeviceRow } from '@/lib/sync.functions';
+import { readAccountState, syncAccountChange } from '@/lib/offline.functions';
+import { supabase } from '@/integrations/supabase/client';
+import { bindSyncTarget, clearSyncTarget, flushOfflineWrites, offlineDB, pendingChanges, persistRemoteState } from './offline-db';
+import { diffState } from './offline-patch';
+import { updateOfflineStatus } from './offline-status';
+import { flushRelayQueue } from './relay';
+const LKEY = 'muhaseb-sync-v1';
+export type SyncLocal = { deviceId: string; deviceName: string; platform: string; code: string; enabled: boolean; version: number };
 function detectPlatform(): string {
-  if (typeof navigator === "undefined") return "web";
+  if (typeof navigator === 'undefined') return 'web';
   const ua = navigator.userAgent;
-  if (/Android/i.test(ua)) return "android";
-  if (/iPhone|iPad/i.test(ua)) return "ios";
-  if (/Windows/i.test(ua)) return "windows";
-  if (/Mac OS/i.test(ua)) return "mac";
-  return "web";
+  if (/Android/i.test(ua)) return 'android'; if (/iPhone|iPad/i.test(ua)) return 'ios';
+  if (/Windows/i.test(ua)) return 'windows'; if (/Mac OS/i.test(ua)) return 'mac'; return 'web';
 }
-
 function defaults(): SyncLocal {
-  return {
-    deviceId: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
-    deviceName: detectPlatform() === "windows" ? "جهاز ويندوز" : "جوال",
-    platform: detectPlatform(),
-    code: "",
-    enabled: false,
-    version: 0,
-  };
+  const platform = detectPlatform();
+  return { deviceId: crypto.randomUUID(), deviceName: platform === 'windows' ? 'جهاز ويندوز' : 'جوال', platform, code: '', enabled: false, version: 0 };
 }
-
 let local: SyncLocal | null = null;
-
 export function getLocal(): SyncLocal {
   if (local) return local;
-  if (typeof window === "undefined") return defaults();
-  try {
-    const raw = window.localStorage.getItem(LKEY);
-    local = raw ? { ...defaults(), ...JSON.parse(raw) } : defaults();
-  } catch {
-    local = defaults();
-  }
-  saveLocal();
-  return local!;
+  if (typeof window === 'undefined') return { deviceId: '', deviceName: 'جوال', platform: 'web', code: '', enabled: false, version: 0 };
+  try { const raw = localStorage.getItem(LKEY); local = raw ? { ...defaults(), ...JSON.parse(raw) } : defaults(); }
+  catch { local = defaults(); }
+  saveLocal(); return local;
 }
-
-export function setLocal(patch: Partial<SyncLocal>) {
-  local = { ...getLocal(), ...patch };
-  saveLocal();
-  notify();
-}
-
-function saveLocal() {
-  if (typeof window === "undefined" || !local) return;
-  window.localStorage.setItem(LKEY, JSON.stringify(local));
-}
-
-// ---------- مراقبو الحالة ----------
-export type SyncInfo = {
-  status: "off" | "none" | "pending" | "approved" | "rejected" | "error";
-  message?: string;
-  lastSync?: string;
-};
-
-let info: SyncInfo = { status: "off" };
+export function setLocal(patch: Partial<SyncLocal>) { local = { ...getLocal(), ...patch }; saveLocal(); notify(); }
+function saveLocal() { if (typeof window !== 'undefined' && local) { try { localStorage.setItem(LKEY, JSON.stringify(local)); } catch { /* Accounting data remains in IndexedDB. */ } } }
+export type SyncInfo = { status: 'off' | 'none' | 'pending' | 'approved' | 'rejected' | 'error'; message?: string; lastSync?: string };
+let info: SyncInfo = { status: 'off' };
 const watchers = new Set<() => void>();
-function notify() { watchers.forEach((w) => w()); }
+function notify() { watchers.forEach(fn => fn()); }
 export function watchSync(cb: () => void) { watchers.add(cb); return () => { watchers.delete(cb); }; }
 export function getSyncInfo() { return info; }
 function setInfo(next: SyncInfo) { info = next; notify(); }
-
-// ---------- المحرك ----------
 let applying = false;
 let timer: ReturnType<typeof setInterval> | null = null;
-let unsub: (() => void) | null = null;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
-
-async function pull() {
-  const l = getLocal();
-  if (!l.enabled || !l.code) return;
-  try {
-    const res = await pullSnapshot({ data: { code: l.code, deviceId: l.deviceId, since: l.version } });
-    if (res.status !== "approved") {
-      setInfo({ status: res.status as SyncInfo["status"] });
-      return;
-    }
-    if (res.data && res.version > l.version) {
-      applying = true;
-      replaceState(res.data as unknown as AppState, { silent: true });
-      applying = false;
-      setLocal({ version: res.version });
-    }
-    setInfo({ status: "approved", lastSync: new Date().toLocaleTimeString("ar") });
-  } catch (e) {
-    setInfo({ status: "error", message: (e as Error).message });
-  }
+let cleanup: (() => void) | null = null;
+let running: Promise<boolean> | null = null;
+let generation = 0;
+function applyRemote(data: unknown, acknowledgeId?: string) {
+  if (!data || typeof data !== 'object' || !Array.isArray((data as AppState).clients)) return;
+  applying = true;
+  replaceState(persistRemoteState(data as AppState, acknowledgeId), { silent: true });
+  applying = false;
 }
-
+async function drain(): Promise<boolean> {
+  const epoch = generation;
+  await initializeStore(); await flushOfflineWrites();
+  if (!navigator.onLine) { updateOfflineStatus({ online: false, syncing: false }); return false; }
+  const l = { ...getLocal() };
+  const { data: sessionData } = await supabase.auth.getSession();
+  const workspace = l.enabled && Boolean(l.code);
+  const userId = sessionData.session?.user.id;
+  if (!workspace && !userId) { updateOfflineStatus({ connected: false }); setInfo({ status: 'off' }); return false; }
+  const target = workspace ? `workspace:${l.code}` : `account:${userId}`;
+  if (!await bindSyncTarget(target)) {
+    updateOfflineStatus({ error: 'البيانات مرتبطة بحساب أو مكتب آخر؛ عد إلى الربط السابق لمزامنتها دون نقلها لحساب مختلف.', connected: false }); return false;
+  }
+  updateOfflineStatus({ online: true, syncing: true, connected: true, error: null });
+  const db = await offlineDB();
+  const bootstrapKey = `bootstrap:${target}`;
+  const send = (operationId: string, changes: ReturnType<typeof diffState>, seed: Record<string, unknown>) => workspace
+    ? pushOfflineChange({ data: { code: l.code, deviceId: l.deviceId, operationId, changes, seed } })
+    : syncAccountChange({ data: { operationId, changes, seed } });
+  if (!await db.get('meta', bootstrapKey)) {
+    // Import existing local data exactly once. The server merges records by stable IDs.
+    const seed = getState() as unknown as Record<string, unknown>;
+    const result = await send(`bootstrap:${l.deviceId}:${target}`, diffState({}, seed), seed);
+    if (epoch !== generation) return false;
+    applyRemote(result.data); setLocal({ version: result.version });
+    await db.put('meta', 'done', bootstrapKey);
+  }
+  while (navigator.onLine && epoch === generation) {
+    await flushOfflineWrites();
+    const change = pendingChanges()[0];
+    if (!change) break;
+    const result = await send(change.id, change.changes, getState() as unknown as Record<string, unknown>);
+    if (epoch !== generation) return false;
+    applyRemote(result.data, change.id); setLocal({ version: result.version });
+    await flushOfflineWrites();
+  }
+  if (!navigator.onLine || epoch !== generation) return false;
+  if (workspace) {
+    const result = await pullSnapshot({ data: { code: l.code, deviceId: l.deviceId } });
+    if (epoch !== generation) return false;
+    if (result.status !== 'approved') { setInfo({ status: result.status as SyncInfo['status'] }); return false; }
+    applyRemote(result.data); setLocal({ version: result.version });
+  } else {
+    const result = await readAccountState();
+    if (epoch !== generation) return false;
+    if (result) applyRemote(result.data);
+  }
+  await flushOfflineWrites();
+  await flushRelayQueue();
+  const lastSync = new Date().toLocaleTimeString('ar');
+  updateOfflineStatus({ lastSync, error: null }); setInfo({ status: 'approved', lastSync });
+  return true;
+}
+export async function push(): Promise<boolean> {
+  if (running) return running;
+  running = drain().catch(() => {
+    const offline = !navigator.onLine;
+    updateOfflineStatus({ online: !offline, error: offline ? null : 'تعذّرت المزامنة؛ بياناتك محفوظة محلياً وستُعاد المحاولة تلقائياً.' });
+    setInfo({ status: 'error', message: offline ? 'دون إنترنت — يمكنك متابعة العمل' : 'تعذّرت المزامنة؛ العمليات في الانتظار' }); return false;
+  }).finally(() => { running = null; updateOfflineStatus({ syncing: false }); });
+  return running;
+}
 function schedulePush() {
-  const l = getLocal();
-  if (!l.enabled || !l.code || applying) return;
+  if (applying) return;
   if (pushTimer) clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => { void push(); }, 800);
+  pushTimer = setTimeout(() => { void push(); }, 500);
 }
-
-export async function push() {
-  const l = getLocal();
-  if (!l.enabled || !l.code) return;
-  try {
-    const res = await pushSnapshot({ data: { code: l.code, deviceId: l.deviceId, deviceName: l.deviceName, data: getState() } });
-    setLocal({ version: res.version });
-    setInfo({ status: "approved", lastSync: new Date().toLocaleTimeString("ar") });
-  } catch (e) {
-    setInfo({ status: "error", message: (e as Error).message });
-  }
-}
-
 export function startSync() {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
   stopSync();
-  const l = getLocal();
-  if (!l.enabled || !l.code) { setInfo({ status: "off" }); return; }
-  unsub = subscribe(schedulePush);
-  void pull();
-  timer = setInterval(() => { void pull(); }, 5000);
+  const connection = () => { updateOfflineStatus({ online: navigator.onLine }); if (navigator.onLine) void push(); };
+  window.addEventListener('online', connection); window.addEventListener('offline', connection);
+  const unsubscribe = subscribe(schedulePush);
+  const { data } = supabase.auth.onAuthStateChange(event => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') schedulePush();
+  });
+  cleanup = () => { window.removeEventListener('online', connection); window.removeEventListener('offline', connection); unsubscribe(); data.subscription.unsubscribe(); };
+  timer = setInterval(() => { void push(); }, 10000);
+  connection();
 }
-
 export function stopSync() {
-  if (timer) { clearInterval(timer); timer = null; }
-  if (unsub) { unsub(); unsub = null; }
+  generation++;
+  if (timer) clearInterval(timer); timer = null;
+  if (pushTimer) clearTimeout(pushTimer); pushTimer = null;
+  cleanup?.(); cleanup = null;
 }
-
-// ---------- واجهات عالية المستوى ----------
+async function allowExplicitTargetChange() {
+  if (pendingChanges().length) {
+    await push();
+    if (pendingChanges().length) throw new Error('زامن العمليات المنتظرة مع الربط الحالي قبل تغيير المكتب.');
+  }
+  await clearSyncTarget();
+}
 export async function createOffice(workspaceName: string) {
+  await allowExplicitTargetChange();
   const l = getLocal();
-  const res = await createWorkspace({ data: { deviceId: l.deviceId, deviceName: l.deviceName, platform: l.platform, workspaceName } });
-  setLocal({ code: res.code, enabled: true, version: 0 });
-  await push();
-  startSync();
-  return res;
+  const result = await createWorkspace({ data: { deviceId: l.deviceId, deviceName: l.deviceName, platform: l.platform, workspaceName } });
+  setLocal({ code: result.code, enabled: true, version: 0 }); startSync(); await push(); return result;
 }
-
 export async function joinOffice(code: string) {
-  const l = getLocal();
-  const res = await requestJoin({ data: { code: code.trim().toUpperCase(), deviceId: l.deviceId, deviceName: l.deviceName, platform: l.platform } });
-  setLocal({ code: code.trim().toUpperCase(), enabled: true, version: 0 });
-  startSync();
-  return res;
+  await allowExplicitTargetChange();
+  const l = getLocal(); const normalized = code.trim().toUpperCase();
+  const result = await requestJoin({ data: { code: normalized, deviceId: l.deviceId, deviceName: l.deviceName, platform: l.platform } });
+  setLocal({ code: normalized, enabled: true, version: 0 }); startSync(); return result;
 }
-
-export async function statusOffice() {
-  const l = getLocal();
-  if (!l.code) return null;
-  return getSyncStatus({ data: { code: l.code, deviceId: l.deviceId } });
-}
-
-export async function deviceAction(targetDeviceId: string, action: "approve" | "reject" | "remove") {
-  const l = getLocal();
-  return manageDevice({ data: { code: l.code, deviceId: l.deviceId, targetDeviceId, action } });
-}
-
-export async function changeMaxDevices(maxDevices: number) {
-  const l = getLocal();
-  return setMaxDevices({ data: { code: l.code, deviceId: l.deviceId, maxDevices } });
-}
-
-export function leaveOffice() {
-  stopSync();
-  setLocal({ code: "", enabled: false, version: 0 });
-  setInfo({ status: "off" });
-}
-
+export async function statusOffice() { const l = getLocal(); if (!l.code || !navigator.onLine) return null; return getSyncStatus({ data: { code: l.code, deviceId: l.deviceId } }); }
+export async function deviceAction(targetDeviceId: string, action: 'approve' | 'reject' | 'remove') { const l = getLocal(); return manageDevice({ data: { code: l.code, deviceId: l.deviceId, targetDeviceId, action } }); }
+export async function changeMaxDevices(maxDevices: number) { const l = getLocal(); return setMaxDevices({ data: { code: l.code, deviceId: l.deviceId, maxDevices } }); }
+export async function leaveOffice() { await allowExplicitTargetChange(); stopSync(); setLocal({ code: '', enabled: false, version: 0 }); setInfo({ status: 'off' }); startSync(); }
 export type { DeviceRow };

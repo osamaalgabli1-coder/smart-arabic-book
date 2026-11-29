@@ -131,6 +131,8 @@ export const sendRelayEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => eventSchema.parse(d))
   .handler(async ({ data, context }) => {
+    const { data: accepted } = await context.supabase.from("notification_relay_attempts").select("id").eq("user_id", context.userId).eq("event_id", data.eventId).eq("status", "accepted").limit(1);
+    if (accepted?.length) return { ok: true, skipped: false, error: null };
     const { data: cfg } = await context.supabase.from("notification_relay_settings").select("*").eq("user_id", context.userId).maybeSingle();
     if (!cfg || !cfg.enabled) return { ok: false, skipped: true, error: null };
     if (!isSafeRelayUrl(cfg.url)) return { ok: false, skipped: false, error: "رابط غير صالح" };

@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 
 // ---------- أنواع مشتركة ----------
 export type DeviceRow = {
@@ -152,6 +154,20 @@ export const pushSnapshot = createServerFn({ method: "POST" })
   });
 
 // تنزيل بيانات النظام
+// Atomic, idempotent patches replace whole-snapshot writes for upgraded devices.
+export const pushOfflineChange = createServerFn({ method: "POST" })
+  .inputValidator(input => z.object({ code: z.string().min(1), deviceId: z.string().min(1), operationId: z.string().min(1).max(200), changes: z.array(z.object({ collection: z.string(), id: z.string().optional(), value: z.unknown().optional(), deleted: z.boolean().optional() })), seed: z.record(z.unknown()) }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin, dev } = await loadCtx(data);
+    if (dev?.status !== "approved") throw new Error("الجهاز غير معتمد بعد");
+    const result = await supabaseAdmin.rpc("apply_workspace_offline_change", {
+      p_code: data.code, p_device_id: data.deviceId, p_operation_id: data.operationId,
+      p_changes: data.changes as Json, p_seed: data.seed as Json,
+    });
+    if (result.error) throw new Error("تعذّرت المزامنة؛ العمليات محفوظة محلياً");
+    return result.data as { data: Json; version: number };
+  });
+
 export const pullSnapshot = createServerFn({ method: "POST" })
   .inputValidator((d: Ctx & { since?: number }) => d)
   .handler(async ({ data }) => {

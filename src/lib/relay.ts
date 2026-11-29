@@ -2,6 +2,7 @@ import { getState, clientBalances, voucherTypeLabels, uid, type Client, type Vou
 import { buildVoucherMessage, buildTransferMessage } from "@/lib/whatsapp";
 import { sendRelayEvent } from "@/lib/relay.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { offlineDB, flushOfflineWrites } from "./offline-db";
 
 const THANKS = "شكراً لتعاملكم معنا";
 
@@ -27,11 +28,33 @@ async function dispatch(payload: RelayPayload) {
     if (!getState().settings.notificationRelayEnabled) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;
-    const r = await sendRelayEvent({ data: payload });
-    if (!r.ok && !r.skipped) console.warn("Notification relay failed:", r.error);
+    const db = await offlineDB();
+    await db.put("relay", { eventId: payload.eventId, ownerId: data.session.user.id, payload });
+    await flushOfflineWrites();
+    if (navigator.onLine) await flushRelayQueue();
   } catch (e) {
     console.warn("Notification relay error", e);
   }
+}
+
+let relaySending = false;
+export async function flushRelayQueue() {
+  if (relaySending || !navigator.onLine) return;
+  relaySending = true;
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const db = await offlineDB();
+    const events = await db.getAll("relay");
+    for (const event of events) {
+      if (!navigator.onLine) break;
+      if (event.ownerId !== data.session.user.id) continue;
+      const result = await sendRelayEvent({ data: event.payload as RelayPayload });
+      if (result.ok) await db.delete("relay", event.eventId);
+      else break;
+    }
+  } catch { /* Keep the same event ID and payload for the next online attempt. */ }
+  finally { relaySending = false; }
 }
 
 function company() {

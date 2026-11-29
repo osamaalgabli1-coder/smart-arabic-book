@@ -14,12 +14,12 @@ export const syncAccountChange = createServerFn({ method: 'POST' })
       p_operation_id: data.operationId, p_changes: data.changes as Json, p_seed: data.seed as Json,
     });
     if (result.error) throw new Error('تعذّرت المزامنة؛ العمليات محفوظة محلياً وستُعاد المحاولة.');
-    return result.data as { data: Record<string, unknown>; version: number };
+    return result.data as { data: Json; version: number };
   });
 export const readAccountState = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.from('offline_account_states').select('data, version').eq('user_id', context.userId).maybeSingle();
     if (error) throw new Error('تعذّرت قراءة النسخة السحابية');
-    return data ? { data: data.data as Record<string, unknown>, version: data.version } : null;
+    return data ? { data: data.data, version: data.version } : null;
   });

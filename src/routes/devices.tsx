@@ -11,6 +11,8 @@ import {
   changeMaxDevices, leaveOffice, startSync, push, getSyncInfo, watchSync, type DeviceRow,
 } from "@/lib/sync";
 import { toast } from "sonner";
+import { useOfflineStatus } from "@/lib/offline-status";
+import { CloudSyncAccount } from "@/components/CloudSyncAccount";
 
 export const Route = createFileRoute("/devices")({
   component: DevicesPage,
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/devices")({
 type Status = Awaited<ReturnType<typeof statusOffice>>;
 
 function DevicesPage() {
+  const offline = useOfflineStatus();
   const [local, setLocalState] = useState(() => getLocal());
   const [status, setStatus] = useState<Status>(null);
   const [joinCode, setJoinCode] = useState("");
@@ -84,6 +87,7 @@ function DevicesPage() {
   return (
     <AppShell>
       <PageHeader title="الأجهزة والمزامنة" subtitle="اعمل من عدة أجهزة (أندرويد / ويندوز) بموافقة الجهاز الرئيسي" />
+      <CloudSyncAccount />
 
       <div className="bg-card border-2 border-border rounded-xl p-4 grid gap-3 mb-4">
         <div className="flex items-center gap-2 font-bold text-sm"><Cloud className="w-4 h-4 text-primary" /> حالة هذا الجهاز</div>
@@ -102,12 +106,12 @@ function DevicesPage() {
           <div className="bg-card border-2 border-border rounded-xl p-4 grid gap-3">
             <div className="font-bold text-sm">الجهاز الرئيسي — إنشاء مكتب جديد</div>
             <Input value={officeName} onChange={(e) => setOfficeName(e.target.value)} placeholder="اسم المكتب" />
-            <Button disabled={busy} onClick={create}>إنشاء مكتب ومزامنة بياناتي</Button>
+            <Button disabled={busy || !offline.online} onClick={create}>إنشاء مكتب ومزامنة بياناتي</Button>
           </div>
           <div className="bg-card border-2 border-border rounded-xl p-4 grid gap-3">
             <div className="font-bold text-sm">جهاز إضافي — الاشتراك برمز المكتب</div>
             <Input dir="ltr" value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="ABC123" />
-            <Button variant="outline" disabled={busy} onClick={join}>إرسال طلب اشتراك</Button>
+            <Button variant="outline" disabled={busy || !offline.online} onClick={join}>إرسال طلب اشتراك</Button>
           </div>
         </div>
       ) : (
@@ -126,10 +130,10 @@ function DevicesPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" onClick={() => { startSync(); void push(); toast.success("تمت المزامنة"); }}>
+              <Button variant="outline" disabled={!offline.online || offline.syncing} onClick={async () => { const ok = await push(); ok ? toast.success("تمت المزامنة") : toast.error("لم تكتمل المزامنة؛ بياناتك محفوظة محلياً"); }}>
                 <RefreshCw className="w-4 h-4 ml-1" /> مزامنة الآن
               </Button>
-              <Button variant="destructive" onClick={() => { leaveOffice(); setStatus(null); toast.success("تم فصل الجهاز"); }}>
+              <Button variant="destructive" onClick={async () => { try { await leaveOffice(); setStatus(null); toast.success("تم فصل الجهاز"); } catch (error) { toast.error(error instanceof Error ? error.message : "تعذّر فصل الجهاز"); } }}>
                 <LogOut className="w-4 h-4 ml-1" /> فصل هذا الجهاز
               </Button>
             </div>

@@ -9,6 +9,8 @@ import { LockGate, lockApp } from "@/components/LockGate";
 import { BottomBar } from "@/components/BottomBar";
 import { googleDriveBackup } from "@/lib/gdrive";
 import { toast } from "sonner";
+import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { useOfflineStatus } from "@/lib/offline-status";
 
 const menu = [
   { to: "/", label: "الرئيسية", icon: Home },
@@ -30,6 +32,7 @@ const menu = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const offline = useOfflineStatus();
   const [q, setQ] = useState("");
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => { startSync(); return () => stopSync(); }, []);
@@ -94,9 +97,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </form>
         </div>
+        <OfflineIndicator />
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-5">{children}</main>
+      <main className="max-w-5xl mx-auto px-4 py-5">{offline.ready ? children : <p className="text-sm text-muted-foreground" role="status">تحميل بياناتك المحلية…</p>}</main>
 
       {open && (
         <div className="fixed inset-0 z-50 flex" onClick={() => setOpen(false)}>
