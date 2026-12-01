@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Wallet, Trash2 } from "lucide-react";
 import { setState, useAppState, uid, cashboxBalance, formatCurrency, CURRENCIES, currencyLabels, currencySymbols, type Cashbox, type Currency } from "@/lib/store";
 
-export const Route = createFileRoute("/cashboxes")({ component: CashboxesPage });
+export const Route = createFileRoute("/cashboxes")({ head: () => accountingHead("الصناديق", "متابعة الصناديق الرئيسية والفرعية وأرصدة العملات."), component: CashboxesPage });
 
 function CashboxesPage() {
   const state = useAppState((s) => s);

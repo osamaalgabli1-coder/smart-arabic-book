@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -14,7 +15,7 @@ import { buildBalanceMessage, sendWhatsapp, maybeSendSMS, sendDirectWhatsapp } f
 import { relayClient } from "@/lib/relay";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/clients")({ component: ClientsPage });
+export const Route = createFileRoute("/clients")({ head: () => accountingHead("السادة العملاء", "إضافة وتعديل حسابات السادة وبيانات الاتصال والأرصدة الافتتاحية."), component: ClientsPage });
 
 function ClientsPage() {
   const clients = useAppState((s) => s.clients);

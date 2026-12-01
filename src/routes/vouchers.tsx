@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -19,6 +20,7 @@ import { relayVoucher } from "@/lib/relay";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/vouchers")({
+  head: () => accountingHead("السندات والقيود", "إدارة السندات المدينة والدائنة والقيود البسيطة للسادة."), 
   component: VouchersPage,
   validateSearch: (search: Record<string, unknown>): { new?: string } => ({
     new: typeof search['new'] === "string" ? (search['new'] as string) : undefined,

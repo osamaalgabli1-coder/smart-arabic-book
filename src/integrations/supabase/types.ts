@@ -24,6 +24,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error?: string | null
@@ -53,6 +54,7 @@ export type Database = {
           url: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth_header?: string
           enabled?: boolean
@@ -73,19 +75,20 @@ export type Database = {
       }
       offline_account_states: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           updated_at: string
           user_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           updated_at?: string
           user_id: string
           version?: number
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           updated_at?: string
           user_id?: string
           version?: number
@@ -98,6 +101,7 @@ export type Database = {
           operation_id: string
           scope: string
         }
+        ComputedFields: never
         Insert: {
           applied_at?: string
           operation_id: string
@@ -123,6 +127,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device_id: string
@@ -160,15 +165,16 @@ export type Database = {
       sync_snapshots: {
         Row: {
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           updated_at: string
           updated_by: string | null
           version: number
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
           version?: number
@@ -176,7 +182,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
           version?: number
@@ -202,6 +208,7 @@ export type Database = {
           owner_device_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -236,6 +243,7 @@ export type Database = {
           updated_at: string
           webhook_verify_token: string | null
         }
+        ComputedFields: never
         Insert: {
           access_token?: string | null
           api_version?: string
@@ -270,15 +278,16 @@ export type Database = {
           event_type: string | null
           from_phone: string | null
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           provider_message_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type?: string | null
           from_phone?: string | null
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           provider_message_id?: string | null
         }
         Update: {
@@ -286,7 +295,7 @@ export type Database = {
           event_type?: string | null
           from_phone?: string | null
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           provider_message_id?: string | null
         }
         Relationships: []
@@ -308,6 +317,7 @@ export type Database = {
           to_phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           channel?: string
@@ -356,6 +366,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           client_id: string

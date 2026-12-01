@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -11,7 +12,7 @@ import { toast } from "sonner";
 import { useAppState, getState, clientBalance, formatCurrency, clientLedger, formatNumber, formatBalanceNumber, currencyLabels, currencySymbols, CURRENCIES, type Currency } from "@/lib/store";
 import { openStatementPDF, openStatementPDFFile, downloadStatementHTML, downloadStatementPDF, downloadAggregateStatementPDF } from "@/lib/statement-pdf";
 
-export const Route = createFileRoute("/statement")({ component: StatementPage });
+export const Route = createFileRoute("/statement")({ head: () => accountingHead("إدارة الحسابات", "عرض كشوف حسابات السادة وتصدير التقارير المفصلة والإجمالية."), component: StatementPage });
 
 function StatementPage() {
   const state = useAppState((s) => s);

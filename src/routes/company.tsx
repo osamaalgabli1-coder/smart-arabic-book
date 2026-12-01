@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -10,7 +11,7 @@ import { setState, useAppState, type Company } from "@/lib/store";
 import { toast } from "sonner";
 import { Camera, Image as ImageIcon, Trash2, Repeat2 } from "lucide-react";
 
-export const Route = createFileRoute("/company")({ component: CompanyPage });
+export const Route = createFileRoute("/company")({ head: () => accountingHead("إعدادات الشركة", "إدارة بيانات الشركة وشعارها وبيانات كشوف الحساب."), component: CompanyPage });
 
 function CompanyPage() {
   const company = useAppState((s) => s.company);

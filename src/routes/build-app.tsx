@@ -1,9 +1,10 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Package, Smartphone, Image as ImageIcon, Tag, Layers, FolderDown } from "lucide-react";
 
-export const Route = createFileRoute("/build-app")({ component: BuildAppPage });
+export const Route = createFileRoute("/build-app")({ head: () => accountingHead("تطبيق مستقل", "خيارات تطبيق نظام المحاسب المطور."), component: BuildAppPage });
 
 const items = [
   { icon: Package, label: "إنشاء APK" },

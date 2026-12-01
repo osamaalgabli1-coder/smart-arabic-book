@@ -15,6 +15,13 @@
       "when": 1795851556921,
       "tag": "0001_durable_offline_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796139768442,
+      "tag": "0002_normalize_offline_snapshot_collections",
+      "breakpoints": true
     }
   ]
 }

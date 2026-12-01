@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -9,7 +10,7 @@ import { telegramBackup, telegramRestore, telegramReady } from "@/lib/telegram";
 import { googleDriveBackup, googleDriveOpen, googleDriveRestoreFromFile } from "@/lib/gdrive";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/backup")({ component: BackupPage });
+export const Route = createFileRoute("/backup")({ head: () => accountingHead("النسخ الاحتياطي والاستعادة", "حفظ نسخة من بيانات المحاسب المطور واستعادتها بأمان."), component: BackupPage });
 
 function BackupPage() {
   const fileRef = useRef<HTMLInputElement>(null);

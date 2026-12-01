@@ -1,9 +1,10 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppState, clientBalances, cashboxBalance, formatCurrency, formatBalanceDisplay, sumCashboxesByCurrency, sumClientsByCurrency, CURRENCIES, currencyLabels, currencySymbols } from "@/lib/store";
 
-export const Route = createFileRoute("/reports")({ component: ReportsPage });
+export const Route = createFileRoute("/reports")({ head: () => accountingHead("التقارير", "متابعة تقارير الأرصدة والحوالات والعمولات حسب العملة."), component: ReportsPage });
 
 function ReportsPage() {
   const state = useAppState((s) => s);

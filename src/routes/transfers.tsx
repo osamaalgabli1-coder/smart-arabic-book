@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -14,7 +15,7 @@ import { buildTransferMessage, sendWhatsapp, notifyClient } from "@/lib/whatsapp
 import { relayTransfer } from "@/lib/relay";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/transfers")({ component: TransfersPage });
+export const Route = createFileRoute("/transfers")({ head: () => accountingHead("الحوالات", "إدارة الحوالات الواردة والصادرة والعمولات والعملات."), component: TransfersPage });
 
 const empty = (): Transfer => ({
   id: "", number: "", clientId: "", sender: "", receiver: "", transferType: "صادرة",

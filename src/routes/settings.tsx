@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,7 +11,7 @@ import { Moon, Sun, Trash2, MessageCircle, MessageSquare, Lock, Send, BellRing }
 import { setState, useAppState, defaultCategories } from "@/lib/store";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/settings")({ component: SettingsPage });
+export const Route = createFileRoute("/settings")({ head: () => accountingHead("الإعدادات", "إدارة إعدادات نظام المحاسب المطور والحماية والإشعارات."), component: SettingsPage });
 
 function SettingsPage() {
   const [dark, setDark] = useState(false);

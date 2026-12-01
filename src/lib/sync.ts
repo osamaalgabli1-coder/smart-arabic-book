@@ -69,9 +69,19 @@ async function drain(): Promise<boolean> {
     ? pushOfflineChange({ data: { code: l.code, deviceId: l.deviceId, operationId, changes, seed } })
     : syncAccountChange({ data: { operationId, changes, seed } });
   if (!await db.get('meta', bootstrapKey)) {
-    // Import existing local data exactly once. The server merges records by stable IDs.
+    // A fresh device must not overwrite an existing account's company or balances.
     const seed = getState() as unknown as Record<string, unknown>;
-    const result = await send(`bootstrap:${l.deviceId}:${target}`, diffState({}, seed), seed);
+    const existing = workspace
+      ? await pullSnapshot({ data: { code: l.code, deviceId: l.deviceId } })
+      : await readAccountState();
+    const remote = existing?.data as Record<string, unknown> | null;
+    const bootstrap = diffState({}, seed).filter(change => {
+      if (!remote || !Object.keys(remote).length) return true;
+      if (!change.id) return !remote[change.collection];
+      const rows = (remote[change.collection] ?? []) as { id: string }[];
+      return !rows.some(row => row.id === change.id);
+    });
+    const result = await send(`bootstrap:${l.deviceId}:${target}`, bootstrap, seed);
     if (epoch !== generation) return false;
     applyRemote(result.data); setLocal({ version: result.version });
     await db.put('meta', 'done', bootstrapKey);

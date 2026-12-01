@@ -1,9 +1,10 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Palette, Type, Image as ImageIcon, FileText, Layout, Tag } from "lucide-react";
 
-export const Route = createFileRoute("/customize")({ component: CustomizePage });
+export const Route = createFileRoute("/customize")({ head: () => accountingHead("تخصيص البرنامج", "خيارات تخصيص نظام المحاسب المطور."), component: CustomizePage });
 
 const items = [
   { icon: Layout, label: "محرر الواجهات" },

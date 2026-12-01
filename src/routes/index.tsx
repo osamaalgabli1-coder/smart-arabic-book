@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import {
@@ -8,6 +9,7 @@ import { AppShell } from "@/components/AppShell";
 import { useAppState, formatCurrency, sumCashboxesByCurrency, sumClientsByCurrency, CURRENCIES, currencySymbols } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
+  head: () => accountingHead("الرئيسية", "متابعة أرصدة السادة والصناديق والسندات والحوالات محلياً وفي السحابة."), 
   component: Index,
 });
 

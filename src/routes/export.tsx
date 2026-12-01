@@ -1,3 +1,4 @@
+import { accountingHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/export")({ component: ExportPage });
+export const Route = createFileRoute("/export")({ head: () => accountingHead("تصدير البيانات", "تنزيل كشوف وتقارير حسابات السادة بصيغ PDF وJSON."), component: ExportPage });
 
 function ExportPage() {
   const state = useAppState((s) => s);

@@ -13,6 +13,7 @@ let database: ReturnType<typeof openDB<OfflineDatabase>> | null = null;
 let pending: OfflineChange[] = [];
 let writes: Promise<void> = Promise.resolve();
 let writeCount = 0;
+let storageFailure = false;
 export function offlineDB() {
   if (!database) database = openDB<OfflineDatabase>('muhaseb-offline-v1', 1, {
     upgrade(db) { db.createObjectStore('state'); db.createObjectStore('outbox', { keyPath: 'id' }); db.createObjectStore('meta'); db.createObjectStore('relay', { keyPath: 'eventId' }); },
@@ -28,7 +29,7 @@ function setJournal(changes: OfflineChange[]) {
 function schedule(work: () => Promise<void>): Promise<void> {
   writeCount++; updateOfflineStatus({ saving: true });
   const task = writes.then(work);
-  writes = task.catch(() => { updateOfflineStatus({ error: 'تعذّر الحفظ المحلي؛ لا تغلق التطبيق قبل تنزيل نسخة احتياطية.' }); }).finally(() => {
+  writes = task.then(() => { storageFailure = false; }).catch(() => { storageFailure = true; updateOfflineStatus({ error: 'تعذّر الحفظ المحلي؛ لا تغلق التطبيق قبل تنزيل نسخة احتياطية.' }); }).finally(() => {
     writeCount--; updateOfflineStatus({ saving: writeCount > 0, pending: pending.length });
   });
   return task;
@@ -56,15 +57,19 @@ export function persistLocalChange(state: AppState, changes: OfflinePatch[]) {
   if (!changes.length) return;
   const change: OfflineChange = { id: crypto.randomUUID(), changes, createdAt: Math.max(Date.now(), (pending.at(-1)?.createdAt ?? 0) + 1) };
   pending.push(change); setJournal([...journal(), change]);
+  const batch = [...pending];
   updateOfflineStatus({ pending: pending.length });
   void schedule(async () => {
     const db = await offlineDB(); const tx = db.transaction(['state', 'outbox'], 'readwrite');
-    await tx.objectStore('state').put(state, 'current'); await tx.objectStore('outbox').put(change); await tx.done;
-    setJournal(journal().filter(item => item.id !== change.id));
+    await tx.objectStore('state').put(state, 'current');
+    for (const item of batch) await tx.objectStore('outbox').put(item);
+    await tx.done;
+    const savedIds = new Set(batch.map(item => item.id));
+    setJournal(journal().filter(item => !savedIds.has(item.id)));
   }).catch(() => undefined);
 }
 export function pendingChanges() { return [...pending]; }
-export async function flushOfflineWrites() { await writes; if (journal().length) throw new Error('الحفظ المحلي لم يكتمل'); }
+export async function flushOfflineWrites() { await writes; if (storageFailure || journal().length) throw new Error('الحفظ المحلي لم يكتمل'); }
 export function persistRemoteState(remote: AppState, acknowledgeId?: string): AppState {
   if (acknowledgeId) pending = pending.filter(change => change.id !== acknowledgeId);
   const state = overlayPending(remote, pending);
