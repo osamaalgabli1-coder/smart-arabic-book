@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { initializeStore } from "@/lib/store";
 import { registerOfflineApp } from "@/lib/pwa";
+import { useOfflineStatus } from "@/lib/offline-status";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +122,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const offline = useOfflineStatus();
   useEffect(() => {
     void initializeStore();
     void registerOfflineApp().catch(() => undefined);
@@ -129,7 +131,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      {offline.ready ? <Outlet /> : <div className="min-h-screen bg-background text-foreground flex items-center justify-center" role="status">تحميل بياناتك المحلية…</div>}
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

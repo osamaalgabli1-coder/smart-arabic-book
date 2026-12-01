@@ -24,7 +24,9 @@ export function getLocal(): SyncLocal {
   if (typeof window === 'undefined') return { deviceId: '', deviceName: 'جوال', platform: 'web', code: '', enabled: false, version: 0 };
   try { const raw = localStorage.getItem(LKEY); local = raw ? { ...defaults(), ...JSON.parse(raw) } : defaults(); }
   catch { local = defaults(); }
-  saveLocal(); return local;
+  const result = local ?? defaults();
+  local = result;
+  saveLocal(); return result;
 }
 export function setLocal(patch: Partial<SyncLocal>) { local = { ...getLocal(), ...patch }; saveLocal(); notify(); }
 function saveLocal() { if (typeof window !== 'undefined' && local) { try { localStorage.setItem(LKEY, JSON.stringify(local)); } catch { /* Accounting data remains in IndexedDB. */ } } }
