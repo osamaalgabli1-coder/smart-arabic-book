@@ -27,6 +27,8 @@ describe('Durable offline storage', () => {
     const db = await storage.offlineDB();
     expect((await db.get('state', 'current'))?.vouchers[0]?.amount).toBe(75);
     expect(await db.count('outbox')).toBe(1);
+    // A stale snapshot must never hide a durable, still-unsent operation.
+    await db.put('state', fixture, 'current');
     db.close(); vi.resetModules();
     const reopened = await import('../offline-db');
     const state = await reopened.hydrateOfflineState(fixture);

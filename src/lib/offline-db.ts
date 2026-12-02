@@ -38,7 +38,8 @@ export async function hydrateOfflineState(legacy: AppState): Promise<AppState> {
   const db = await offlineDB();
   const saved = await db.get('state', 'current');
   pending = (await db.getAll('outbox')).sort((a, b) => a.createdAt - b.createdAt);
-  let state = saved ?? legacy;
+  // Recover unsent records even if another tab persisted an older cloud view.
+  let state = overlayPending(saved ?? legacy, pending);
   const emergency = journal();
   const tx = db.transaction(['state', 'outbox'], 'readwrite');
   for (const change of emergency) {
