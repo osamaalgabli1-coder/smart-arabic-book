@@ -1,7 +1,7 @@
 import { getState, clientLedger, clientBalance, formatNumber, formatBalanceNumber, currencySymbols, currencyLabels, CURRENCIES, type Client, type Currency } from "@/lib/store";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
-import appStyles from "@/styles.css?url";
+import { pdfFontStyles } from "./pdf-fonts";
 
 function esc(s: string): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c] as string));
@@ -102,7 +102,7 @@ function buildStatementHTML(clientIds: string[], opts: { from?: string; to?: str
 
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<link href="${esc(new URL(appStyles, window.location.origin).href)}" rel="stylesheet">
+<style>${pdfFontStyles}</style>
 <style>
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
@@ -293,7 +293,7 @@ export async function downloadAggregateStatementPDF(opts: { title?: string } = {
 
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<link href="${esc(new URL(appStyles, window.location.origin).href)}" rel="stylesheet">
+<style>${pdfFontStyles}</style>
 <style>
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
