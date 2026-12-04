@@ -93,6 +93,10 @@ export function sendWhatsapp(phone: string | undefined, message: string, opts?: 
     if (!opts?.silent) toast.error("لا يوجد رقم واتساب للعميل");
     return false;
   }
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (!opts?.silent) toast.info("إرسال واتساب يحتاج اتصالاً بالإنترنت — العملية محفوظة، أعد الإرسال عند عودة الاتصال");
+    return false;
+  }
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   // على أنظمة الويندوز/الكمبيوتر: الإرسال مباشرة عبر جلسة واتساب ويب المفتوحة
@@ -212,6 +216,7 @@ export async function sendToGroup(client: { groupInviteLink?: string; groupWebho
     }
   }
   const link = (client.groupInviteLink || "").trim();
+  if (!navigator.onLine) { toast.info("مشاركة المجموعة تحتاج اتصالاً بالإنترنت — العملية محفوظة"); return false; }
   if (!link) { toast.error("لم يتم ربط مجموعة واتساب لهذا السيد"); return false; }
   try { await navigator.clipboard.writeText(message); toast.success("تم نسخ الرسالة — الصقها في المجموعة"); } catch { /* ignore */ }
   window.open(link, "wa_group");

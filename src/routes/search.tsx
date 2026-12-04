@@ -79,7 +79,7 @@ function SearchPage() {
           {clients.length > 0 && (
             <Section icon={<Users className="w-4 h-4 text-primary" />} title={`السادة العملاء (${clients.length})`}>
               {clients.map((c) => (
-                <Link key={c.id} to="/statement" className="block bg-card border border-border rounded-lg p-3">
+                <Link key={c.id} to="/statement" search={{ client: c.id }} className="block bg-card border border-border rounded-lg p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-sm">{c.name}</span>
                     <span className="text-xs text-muted-foreground">{categoryName(state, c.categoryId)}</span>

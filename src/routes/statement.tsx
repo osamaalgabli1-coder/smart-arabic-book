@@ -12,11 +12,17 @@ import { toast } from "sonner";
 import { useAppState, getState, clientBalance, formatCurrency, clientLedger, formatNumber, formatBalanceNumber, currencyLabels, currencySymbols, CURRENCIES, type Currency } from "@/lib/store";
 import { openStatementPDF, openStatementPDFFile, downloadStatementHTML, downloadStatementPDF, downloadAggregateStatementPDF } from "@/lib/statement-pdf";
 
-export const Route = createFileRoute("/statement")({ head: () => accountingHead("إدارة الحسابات", "عرض كشوف حسابات السادة وتصدير التقارير المفصلة والإجمالية."), component: StatementPage });
+export const Route = createFileRoute("/statement")({
+  // ?client=<id> opens that client's statement directly (from the client list or search).
+  validateSearch: (search: Record<string, unknown>): { client?: string } => (typeof search["client"] === "string" ? { client: search["client"] } : {}),
+  head: () => accountingHead("إدارة الحسابات", "عرض كشوف حسابات السادة وتصدير التقارير المفصلة والإجمالية."), component: StatementPage });
 
 function StatementPage() {
   const state = useAppState((s) => s);
-  const [clientId, setClientId] = useState<string>(state.clients[0]?.id ?? "");
+  const requested = Route.useSearch().client;
+  const [picked, setClientId] = useState<string>(requested ?? "");
+  // Fall back to the first client when nothing (or a removed client) is selected.
+  const clientId = state.clients.some((c) => c.id === picked) ? picked : (state.clients[0]?.id ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const client = state.clients.find((c) => c.id === clientId);
@@ -72,7 +78,10 @@ function StatementPage() {
           onClick={async () => {
             if (!client) return;
             toast.info("جاري فتح الملف…");
-            await openStatementPDFFile([client.id], { from, to, title: `كشف حساب — ${client.name}` });
+            try {
+              const result = await openStatementPDFFile([client.id], { from, to, title: `كشف حساب — ${client.name}` });
+              if (result === "downloaded") toast.success("تم تنزيل الملف — افتحه من التنزيلات بتطبيق PDF");
+            } catch (e) { console.error(e); toast.error("تعذّر إنشاء PDF"); }
           }}
         >
           <FileText className="w-4 h-4 ml-1" /> فتح الكشف في تطبيق PDF

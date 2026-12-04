@@ -56,7 +56,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             {!isHome && (
               <button
-                onClick={() => router.history.back()}
+                // Opened straight on this screen (no in-app history): go home instead of leaving the app.
+                onClick={() => { if (router.history.canGoBack()) router.history.back(); else void router.navigate({ to: "/" }); }}
                 aria-label="رجوع"
                 className="p-2 rounded-md hover:bg-black/10"
               >

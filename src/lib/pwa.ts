@@ -1,7 +1,7 @@
 import { refuseOfflineWorker } from './pwa-policy';
 import { updateOfflineStatus } from './offline-status';
+import { OFFLINE_PAGES } from './offline-pages';
 // Only the published application may register the generated app-shell worker.
-const pages = ['/', '/clients', '/categories', '/cashboxes', '/vouchers', '/transfers', '/statement', '/reports', '/settings', '/company', '/backup', '/devices', '/notification-relay', '/whatsapp', '/search', '/export', '/customize', '/build-app'];
 function appWorker(registration: ServiceWorkerRegistration) {
   return [registration.active, registration.waiting, registration.installing].some(worker => worker && new URL(worker.scriptURL).pathname === '/sw.js');
 }
@@ -16,22 +16,21 @@ export async function registerOfflineApp() {
   const { registerSW } = await import('virtual:pwa-register');
   registerSW({ immediate: true, onRegisteredSW: (_url, registration) => {
     if (!registration) return;
-    void prepareOfflinePages(registration);
+    void confirmOfflineReady();
+    // Pick up new publishes while the app stays open; the new worker activates itself.
+    setInterval(() => { if (navigator.onLine) void registration.update().catch(() => undefined); }, 60 * 60 * 1000);
   }, onRegisterError: () => updateOfflineStatus({ cacheReady: false }) });
 }
-async function prepareOfflinePages(registration: ServiceWorkerRegistration) {
+// "Ready offline" is shown only when the active worker controls this page and
+// every screen's shell is really stored on the device.
+async function confirmOfflineReady() {
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) await new Promise<void>(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }));
-  const cache = await caches.open(`workbox-runtime-${registration.scope}`);
-  const current = location.pathname;
-  if (!(await cache.match(current))) { try { await cache.add(current); } catch { /* Retry on the next online launch. */ } }
-  // Warm every existing screen. Hashed JS/CSS/fonts are already precached by Workbox.
-  const results = await Promise.all(pages.map(async path => {
-    try {
-      const response = await fetch(path, { credentials: 'same-origin' });
-      if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) return false;
-      await cache.put(path, response.clone()); return true;
-    } catch { return Boolean(await cache.match(path)); }
+  const names = (await caches.keys()).filter(name => name.startsWith('workbox-precache'));
+  const caches_ = await Promise.all(names.map(name => caches.open(name)));
+  const stored = await Promise.all([...OFFLINE_PAGES, '/offline.html'].map(async path => {
+    for (const cache of caches_) if (await cache.match(path, { ignoreSearch: true })) return true;
+    return false;
   }));
-  updateOfflineStatus({ cacheReady: results.every(Boolean) });
+  updateOfflineStatus({ cacheReady: stored.every(Boolean) });
 }

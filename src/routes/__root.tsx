@@ -16,6 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { initializeStore } from "@/lib/store";
 import { registerOfflineApp } from "@/lib/pwa";
 import { useOfflineStatus } from "@/lib/offline-status";
+import { PrintPreviewHost } from "@/components/PrintPreview";
 
 function NotFoundComponent() {
   return (
@@ -132,6 +133,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       {offline.ready ? <Outlet /> : <div className="min-h-screen bg-background text-foreground flex items-center justify-center" role="status">تحميل بياناتك المحلية…</div>}
+      <PrintPreviewHost />
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

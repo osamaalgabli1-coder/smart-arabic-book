@@ -2,6 +2,7 @@ import { getState, clientLedger, clientBalance, formatNumber, formatBalanceNumbe
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { pdfFontStyles } from "./pdf-fonts";
+import { showPrintPreview } from "./print-preview";
 
 function esc(s: string): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c] as string));
@@ -159,11 +160,14 @@ function buildStatementHTML(clientIds: string[], opts: { from?: string; to?: str
   return html;
 }
 
+// Preview inside the app (no new window), so back returns to the previous screen.
 export function openStatementPDF(clientIds: string[], opts: { from?: string; to?: string; title?: string } = {}) {
-  const html = buildStatementHTML(clientIds, { ...opts, autoPrint: true });
-  const w = window.open("", "_blank");
-  if (!w) { alert("الرجاء السماح بفتح النوافذ للطباعة"); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  const html = buildStatementHTML(clientIds, { ...opts, autoPrint: false });
+  showPrintPreview({
+    html,
+    title: opts.title ?? "كشف حساب",
+    download: () => downloadStatementPDF(clientIds, { ...opts, title: (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-") }),
+  });
 }
 
 export function downloadStatementHTML(clientIds: string[], opts: { from?: string; to?: string; title?: string } = {}) {
@@ -243,15 +247,29 @@ export async function downloadStatementPDF(clientIds: string[], opts: { from?: s
 }
 
 // فتح ملف PDF عالي الجودة في تطبيق/عارض PDF
+// فتح ملف PDF عالي الجودة في تطبيق/عارض PDF
+// On phones a blob tab leaves the app on a black screen, so hand the file to the
+// system share sheet (PDF apps) or download it instead.
 export async function openStatementPDFFile(clientIds: string[], opts: { from?: string; to?: string; title?: string } = {}) {
   const pdf = await buildStatementPDFDoc(clientIds, opts);
   const blob = pdf.output("blob");
+  const name = (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-") + "-" + fileDate() + ".pdf";
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (mobile) {
+    const file = new File([blob], name, { type: "application/pdf" });
+    const nav = navigator as Navigator & { canShare?: (d: { files?: File[] }) => boolean };
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      try { await nav.share({ files: [file], title: opts.title ?? "كشف حساب" }); return "shared" as const; }
+      catch (e) { if (e instanceof DOMException && e.name === "AbortError") return "cancelled" as const; }
+    }
+    triggerDownload(name, blob);
+    return "downloaded" as const;
+  }
   const url = URL.createObjectURL(blob);
   const win = window.open(url, "_blank");
-  if (!win) {
-    triggerDownload((opts.title ?? "كشف-حساب") + "-" + fileDate() + ".pdf", blob);
-  }
+  if (!win) triggerDownload(name, blob);
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return win ? "opened" as const : "downloaded" as const;
 }
 
 // إنشاء ملف PDF ومشاركته مباشرة إلى واتساب رقم السيد (مع تنزيل احتياطي)

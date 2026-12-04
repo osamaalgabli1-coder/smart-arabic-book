@@ -1,5 +1,5 @@
 import { accountingHead } from "@/lib/page-head";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Pencil, Trash2, Phone, Contact, MessageCircle, Users, MessageSquare, Bell } from "lucide-react";
+import { Plus, Pencil, Trash2, Phone, Contact, MessageCircle, Users, MessageSquare, Bell, FileText } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { setState, useAppState, uid, clientBalance, formatCurrency, categoryName, CURRENCIES, currencyLabels, type Client, type Currency } from "@/lib/store";
 import { buildBalanceMessage, sendWhatsapp, maybeSendSMS, sendDirectWhatsapp } from "@/lib/whatsapp";
@@ -59,6 +59,9 @@ function ClientsPage() {
                 <div className="flex gap-1">
                   <Button size="icon" variant="ghost" title="إرسال الإشعارات عبر واتساب" onClick={() => setWaClient(c)}>
                     <MessageCircle className="w-4 h-4 text-success" />
+                  </Button>
+                  <Button size="icon" variant="ghost" asChild title="كشف الحساب">
+                    <Link to="/statement" search={{ client: c.id }} aria-label={`كشف حساب ${c.name}`}><FileText className="w-4 h-4 text-primary" /></Link>
                   </Button>
                   <Button size="icon" variant="ghost" onClick={() => startEdit(c)}><Pencil className="w-4 h-4" /></Button>
                   <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
