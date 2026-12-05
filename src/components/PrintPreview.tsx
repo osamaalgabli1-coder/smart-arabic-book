@@ -27,6 +27,18 @@ export function PrintPreviewHost() {
     if (phase.current === 'open') { phase.current = 'idle'; clearPrintPreview(); }
   }, [hash]);
 
+  // The A4 statement is wider than a phone: shrink it on screen only (print stays A4).
+  const fitToScreen = () => {
+    const doc = frame.current?.contentDocument;
+    const width = frame.current?.clientWidth ?? 0;
+    if (!doc || !width) return;
+    const content = doc.documentElement.scrollWidth;
+    if (content <= width) return;
+    const style = doc.createElement('style');
+    style.textContent = `@media screen { body { zoom: ${(width / content).toFixed(3)}; } }`;
+    doc.head.appendChild(style);
+  };
+
   if (!preview) return null;
   const close = () => {
     if (phase.current === 'open') { router.history.back(); return; }
@@ -34,7 +46,8 @@ export function PrintPreviewHost() {
   };
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-background text-foreground" role="dialog" aria-label={preview.title}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-header text-header-foreground px-3 py-2 shadow-md">
+      <iframe ref={frame} title={preview.title} srcDoc={preview.html} onLoad={fitToScreen} className="flex-1 w-full bg-white border-0" />
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-header text-header-foreground px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-md">
         <div className="min-w-0 truncate text-sm font-bold">{preview.title}</div>
         <div className="flex shrink-0 gap-1">
           <Button size="sm" variant="secondary" onClick={() => frame.current?.contentWindow?.print()}>
@@ -55,7 +68,6 @@ export function PrintPreviewHost() {
           </Button>
         </div>
       </div>
-      <iframe ref={frame} title={preview.title} srcDoc={preview.html} className="flex-1 w-full bg-white border-0" />
     </div>
   );
 }

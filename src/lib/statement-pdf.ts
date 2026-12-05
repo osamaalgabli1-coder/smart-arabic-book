@@ -166,7 +166,7 @@ export function openStatementPDF(clientIds: string[], opts: { from?: string; to?
   showPrintPreview({
     html,
     title: opts.title ?? "كشف حساب",
-    download: () => downloadStatementPDF(clientIds, { ...opts, title: (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-") }),
+    download: () => downloadStatementPDF(clientIds, { ...opts, title: (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-").replace(/\s+/g, "-") }),
   });
 }
 
@@ -253,7 +253,7 @@ export async function downloadStatementPDF(clientIds: string[], opts: { from?: s
 export async function openStatementPDFFile(clientIds: string[], opts: { from?: string; to?: string; title?: string } = {}) {
   const pdf = await buildStatementPDFDoc(clientIds, opts);
   const blob = pdf.output("blob");
-  const name = (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-") + "-" + fileDate() + ".pdf";
+  const name = (opts.title ?? "كشف-حساب").replace(/\s*—\s*/g, "-").replace(/\s+/g, "-") + "-" + fileDate() + ".pdf";
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (mobile) {
     const file = new File([blob], name, { type: "application/pdf" });
