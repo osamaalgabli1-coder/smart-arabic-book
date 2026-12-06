@@ -1,6 +1,6 @@
 import { getState, clientLedger, clientBalance, formatNumber, formatBalanceNumber, currencySymbols, currencyLabels, CURRENCIES, type Client, type Currency } from "@/lib/store";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import html2canvas from "html2canvas-pro";
 import { pdfFontStyles } from "./pdf-fonts";
 import { showPrintPreview } from "./print-preview";
 
@@ -65,7 +65,7 @@ function renderClientBlock(client: Client, opts: { from?: string; to?: string })
   return html;
 }
 
-function buildStatementHTML(clientIds: string[], opts: { from?: string; to?: string; title?: string; autoPrint?: boolean } = {}): string {
+export function buildStatementHTML(clientIds: string[], opts: { from?: string; to?: string; title?: string; autoPrint?: boolean } = {}): string {
   const s = getState();
   const co = s.company;
   const today = new Date().toISOString().slice(0, 10);

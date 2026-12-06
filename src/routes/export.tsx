@@ -161,7 +161,7 @@ ${s.clients.map((c, i) => `<tr><td>${i + 1}</td><td class="name">${c.name}</td><
             await new Promise((r) => setTimeout(r, 300));
             try {
               const { default: jsPDF } = await import("jspdf");
-              const html2canvas = (await import("html2canvas")).default;
+              const html2canvas = (await import("html2canvas-pro")).default;
               const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: "#fff" });
               const pdf = new jsPDF({ unit: "mm", format: "a4" });
               const w = pdf.internal.pageSize.getWidth();
