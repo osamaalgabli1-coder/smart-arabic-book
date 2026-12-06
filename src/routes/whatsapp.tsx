@@ -47,7 +47,7 @@ function WhatsappPage() {
     try {
       setCfg(await getWaConfig());
       setLogs((await listWaMessages({ data: { limit: 25 } })) as LogRow[]);
-    } catch { /* ignore */ }
+    } catch { if (!navigator.onLine) toast.info("إعدادات واتساب للأعمال تحتاج اتصالاً بالإنترنت — بقية النظام يعمل دون اتصال"); }
   };
   useEffect(() => { void refresh(); }, []);
 

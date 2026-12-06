@@ -101,7 +101,7 @@ function RelayForm() {
     setState((s) => ({ ...s, settings: { ...s.settings, notificationRelayEnabled: c.connected && c.enabled } }));
     setAttempts(await listAttempts());
   };
-  useEffect(() => { void load().catch(() => toast.error("تعذّر تحميل الإعدادات")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load().catch(() => navigator.onLine ? toast.error("تعذّر تحميل الإعدادات") : toast.info("إعدادات ربط الإشعارات تحتاج اتصالاً بالإنترنت — الإشعارات تُرسل تلقائياً عند عودة الاتصال")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { toast.error(e instanceof Error ? e.message : "حدث خطأ"); } finally { setBusy(false); } };
 

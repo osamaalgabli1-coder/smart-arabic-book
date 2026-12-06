@@ -12,7 +12,9 @@ export function telegramReady() {
   return Boolean(token && chatId);
 }
 
+const OFFLINE = "هذه الخدمة تحتاج اتصالاً بالإنترنت — بياناتك محفوظة على الجهاز";
 export async function telegramBackup(): Promise<void> {
+  if (!navigator.onLine) throw new Error(OFFLINE);
   const { token, chatId } = telegramConfig();
   if (!token || !chatId) throw new Error("لم يتم ضبط بوت تيليجرام");
   const data = JSON.stringify(getState(), null, 2);
@@ -29,6 +31,7 @@ export async function telegramBackup(): Promise<void> {
 type TgUpdate = { message?: { document?: { file_id: string; file_name?: string }; date?: number } };
 
 export async function telegramRestore(): Promise<void> {
+  if (!navigator.onLine) throw new Error(OFFLINE);
   const { token, chatId } = telegramConfig();
   if (!token || !chatId) throw new Error("لم يتم ضبط بوت تيليجرام");
   const res = await fetch(`${API}/bot${token}/getUpdates?limit=100`);

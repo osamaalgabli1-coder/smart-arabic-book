@@ -27,6 +27,7 @@ function ExportPage() {
   const shareWhatsapp = () => {
     const s = getState();
     const text = `كشف عملاء ${s.company.name}\n\n` + s.clients.map((c) => `• ${c.name}: ${formatCurrency(clientBalance(s, c.id))}`).join("\n");
+    if (!navigator.onLine) { toast.info("المشاركة عبر واتساب تحتاج اتصالاً بالإنترنت"); return; }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
